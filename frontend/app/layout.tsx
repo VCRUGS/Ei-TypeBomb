@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { getEtbBaseUrl } from "@/lib/config/base-url";
+import { getEtbMetadataOrigin } from "@/lib/config/base-url";
 import { Suspense } from "react";
 import "./globals.css";
 import Cursor from "@/components/ui/Cursor";
+import { UserSettingsProvider } from "@/components/settings/UserSettingsProvider";
 import { Footer } from "@/components/layout/Footer";
 import NavigationProgress from "@/components/layout/NavigationProgress";
+import SiteFrame from "@/components/layout/SiteFrame";
 import {
     LINE_Seed_JP,
     JetBrains_Mono,
@@ -12,7 +14,6 @@ import {
     Noto_Serif_JP,
 } from "next/font/google";
 import { PostHogProvider } from "./providers";
-import { Analytics } from "@vercel/analytics/next";
 import PopUp from "./PopUp";
 import RouteEventTracker from "@/components/analytics/RouteEventTracker";
 
@@ -40,36 +41,36 @@ const notoSerifJp = Noto_Serif_JP({
     display: "swap",
 });
 
+// Unconfigured builds omit canonical URLs rather than guessing a domain.
+// Auth and OAuth continue to require the explicitly configured trusted origin.
+const metadataOrigin = getEtbMetadataOrigin();
+if (!metadataOrigin) console.warn("ETB_BASE_URL is not configured; canonical metadata is omitted.");
+
 export const metadata: Metadata = {
-    ...(process.env.NEXT_PUBLIC_BETA_ENVIRONMENT === "true"
+    ...(!metadataOrigin || process.env.NEXT_PUBLIC_BETA_ENVIRONMENT === "true"
         ? { robots: { index: false, follow: false } }
         : {}),
-    metadataBase: new URL(getEtbBaseUrl()),
+    ...(metadataOrigin ? { metadataBase: new URL(metadataOrigin) } : {}),
     title: "ETB",
     description:
-        "好きな単語リストで、友達と一緒にタイピングゲームをプレイしながら単語を覚えられるオンラインゲーム。",
+        "好きな問題を使って、友達と一緒にタイピングゲームをプレイしながら学習できるオンラインゲーム。",
     openGraph: {
         title: "ETB",
         description:
-            "好きな単語リストで、友達と一緒にタイピングゲームをプレイしながら単語を覚えられるオンラインゲーム。",
-        url: getEtbBaseUrl(),
+            "好きな問題を使って、友達と一緒にタイピングゲームをプレイしながら学習できるオンラインゲーム。",
+        ...(metadataOrigin ? { url: metadataOrigin } : {}),
         siteName: "ETB",
-        images: [
-            {
-                url: "/hero.png",
-                width: 1280,
-                height: 640,
-                alt: "ETB",
-            },
-        ],
+        images: metadataOrigin
+            ? [{ url: "/hero.png", width: 1280, height: 640, alt: "ETB" }]
+            : [],
         type: "website",
     },
     twitter: {
         card: "summary_large_image",
         title: "ETB",
         description:
-            "好きな単語リストで、友達と一緒にタイピングゲームをプレイしながら単語を覚えられるオンラインゲーム。",
-        images: ["/hero.png"],
+            "好きな問題を使って、友達と一緒にタイピングゲームをプレイしながら学習できるオンラインゲーム。",
+        images: metadataOrigin ? ["/hero.png"] : [],
     },
     icons: {
         icon: [
@@ -99,22 +100,20 @@ export default function RootLayout({
                 className={`${lineSeedJp.variable} ${jetbrainsMono.variable} ${notoSerif.variable} ${notoSerifJp.variable} min-h-full flex flex-col`}
             >
                 <PostHogProvider>
-                    <Suspense fallback={null}>
-                        <NavigationProgress />
-                    </Suspense>
-                    <RouteEventTracker />
-                    <main className="flex flex-col h-dvh w-full items-center">
-                        {children}
-                        <div className="text-xs w-full flex fixed opacity-50 justify-center md:justify-start bottom-3">
+                    <UserSettingsProvider>
+                        <Suspense fallback={null}>
+                            <NavigationProgress />
+                        </Suspense>
+                        <RouteEventTracker />
+                        <main className="flex flex-col h-dvh w-full items-center">
+                            <SiteFrame>{children}</SiteFrame>
                             <Footer />
-                        </div>
-                    </main>
+                        </main>
 
-                    <Cursor />
+                        <Cursor />
 
-                    <Analytics />
-
-                    <PopUp />
+                        <PopUp />
+                    </UserSettingsProvider>
                 </PostHogProvider>
             </body>
         </html>

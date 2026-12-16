@@ -1,4 +1,5 @@
 "use server";
+import { serverError } from "@/lib/server-console";
 import { revalidateRoomLists } from "./revalidate";
 
 import { createAdminClient } from "@/lib/db/server";
@@ -22,6 +23,8 @@ export const toggleSavedRoom = async (
         return { saved: false, error: "サインインが必要です。" };
     }
 
+    // The database atomically authorizes new saves and allows existing saves
+    // to be removed even if the set has since become private.
     const { data, error } = await supabase.rpc(
         "toggle_ei_typebomb_saved_room",
         {
@@ -30,11 +33,14 @@ export const toggleSavedRoom = async (
         },
     );
 
+    if (error?.code === "42501") {
+        return { saved: false, error: "このセットは保存できません。" };
+    }
     if (error || typeof data !== "boolean") {
-        console.error("Failed to toggle saved room:", error);
+        serverError("Failed to toggle saved room", error, "DB", "room.save");
         return {
             saved: false,
-            error: "ルームの保存状態を更新できませんでした。",
+            error: "セットの保存状態を更新できませんでした。",
         };
     }
 
